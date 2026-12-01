@@ -137,12 +137,12 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 
 ### Tests for User Story 2
 
-- [ ] T021 [P] [US2] Write `src/utils/backInStockPreview.test.ts` (data-model §2 `BackInStockPreview`):
+- [X] T021 [P] [US2] Write `src/utils/backInStockPreview.test.ts` (data-model §2 `BackInStockPreview`):
   - `variationLabel` is the SKU's `variations[].values` joined with ` · ` for intelligent-search and catalog;
   - otherwise the SKU `name` when it differs from `productName`, otherwise `null` (ld+json and next-data);
   - `imageUrl` is the first SKU image, then the product image, and only `http:`/`https:` are kept;
   - a `javascript:` URL gives `null`, and a missing image gives `null`.
-- [ ] T022 [P] [US2] Write `src/contexts/BackInStockOfferContext.test.tsx` covering every action in the data-model §2 reducer table, including:
+- [X] T022 [P] [US2] Write `src/contexts/BackInStockOfferContext.test.tsx` covering every action in the data-model §2 reducer table, including:
   - `offerPresented` moves `hidden → entering` only when the chat and panel are closed and the SKU is not in `subscribedSkuIds`;
   - `offerWithdrawn` changes nothing while the panel is open;
   - `submitStarted` is ignored unless `panelStatus === 'form'`;
@@ -151,7 +151,7 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
   - `navigationReset` discards the draft and the subscribed set;
   - the selectors `isOfferActive`, `shouldShowPill` and `shouldHideLauncher`;
   - `markOfferShown({ offerFormat: 'pill' })` fires on the first pill mount per visit, and `markPanelOpened` on the first `panelOpened`.
-- [ ] T023 [P] [US2] Write `src/hooks/useBackInStockContactForm.test.ts`:
+- [X] T023 [P] [US2] Write `src/hooks/useBackInStockContactForm.test.ts`:
   - the DDI is initialized from `readInitialPhoneCountry()`, then the store country unless edited;
   - as-you-type formatting;
   - `validateBackInStockContact` errors set `fieldErrors`;
@@ -159,26 +159,26 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
   - fake timers: a hanging subscribe reaches `confirmation` at 3000 ms and logs `back_in_stock_submit_capped { skuId }`, and a fast resolve clears the timer;
   - a rejection still reaches `confirmation`;
   - a second submit while `submitting` is ignored.
-- [ ] T024 [P] [US2] Write `src/components/BackInStock/BackInStockProductPreview.test.tsx`:
+- [X] T024 [P] [US2] Write `src/components/BackInStock/BackInStockProductPreview.test.tsx`:
   - it renders the name, the variation and the "Sold out" tag from `back_in_stock.sold_out`;
   - the image has `alt=""`;
   - `--no-image` applies when `imageUrl === null`;
   - no variation row when `variationLabel === null`.
-- [ ] T025 [P] [US2] Write `src/components/BackInStock/BackInStockContactFields.test.tsx`: the labels (`name_label`, `ddi_label`, `whatsapp_label`), `aria-invalid`/`aria-describedby` and `role="alert"` errors (`name_required`, `invalid_phone`), the controlled values from `draft`, and disabled inputs while submitting.
-- [ ] T026 [P] [US2] Write `src/components/BackInStock/BackInStockPill.test.tsx`:
+- [X] T025 [P] [US2] Write `src/components/BackInStock/BackInStockContactFields.test.tsx`: the labels (`name_label`, `ddi_label`, `whatsapp_label`), `aria-invalid`/`aria-describedby` and `role="alert"` errors (`name_required`, `invalid_phone`), the controlled values from `draft`, and disabled inputs while submitting.
+- [X] T026 [P] [US2] Write `src/components/BackInStock/BackInStockPill.test.tsx`:
   - `--entering` on mount, then `--idle` after the ring's last `animationend`;
   - mounts directly as `--idle` when `matchMedia('(prefers-reduced-motion: reduce)')` matches;
   - `--idle`, with no entry class, after `panelClosed`;
   - the accessible name is `back_in_stock.pill_label`;
   - a click calls `onOpen`;
   - with `config.position: 'bottom-left'`, the pill renders inside `.weni-widget--bottom-left` (FR-018).
-- [ ] T027 [P] [US2] Write `src/components/BackInStock/BackInStockPanel.test.tsx`:
+- [X] T027 [P] [US2] Write `src/components/BackInStock/BackInStockPanel.test.tsx`:
   - the header has only the `h2` title (`panel_title`) and a close `Button` with `aria-label` `close_panel`, with **no bell** (DV-001);
   - no "Not now", back button or message input;
   - focus moves to the title on open;
   - in back-in-stock-only mode, the confirmation (`success_title`) has no "similar products" and closes after 5000 ms or on X;
   - with `config.position: 'bottom-left'`, the panel has `weni-back-in-stock-panel--bottom-left` (FR-018).
-- [ ] T028 [US2] Extend `src/components/Widget/Widget.test.jsx` with the J1 flow:
+- [X] T028 [US2] Extend `src/components/Widget/Widget.test.jsx` with the J1 flow:
   - unavailable PDP, pill with no launcher, open, type, X, a static pill with no new `back_in_stock_offer_shown`, reopen with the draft kept and no new `back_in_stock_panel_opened`;
   - submit, loading and disabled, the confirmation, auto-close after 5 s, and the pill hidden for that SKU;
   - an available SKU, a non-PDP and an unverifiable SKU render nothing;
@@ -186,46 +186,46 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 
 ### Implementation for User Story 2
 
-- [ ] T029 [P] [US2] Add `notifications` (default `@material-symbols/svg-400/rounded/notifications.svg?react` and filled `notifications-fill.svg?react`) to `src/utils/icons.js`, following the existing import and map pattern.
-- [ ] T030 [P] [US2] Add these keys under `back_in_stock` in `src/i18n/locales/en.json` only (placeholder English until the Design copy, FR-004):
+- [X] T029 [P] [US2] Add `notifications` (default `@material-symbols/svg-400/rounded/notifications.svg?react` and filled `notifications-fill.svg?react`) to `src/utils/icons.js`, following the existing import and map pattern.
+- [X] T030 [P] [US2] Add these keys under `back_in_stock` in `src/i18n/locales/en.json` only (placeholder English until the Design copy, FR-004):
   - `pill_label: "Notify me when it's back"`
   - `panel_title: "Get notified when it's back"`
   - `panel_description: "We'll message you on WhatsApp when it's back in stock."`
   - `sold_out: "Sold out"`
   - `close_panel: "Close"`
-- [ ] T031 [P] [US2] Implement `buildBackInStockPreview(rawProduct: unknown, source, skuId): BackInStockPreview` in `src/utils/backInStockPreview.ts`, narrowing `unknown` with type guards and accepting only `http:`/`https:` image URLs (depends on T021).
-- [ ] T032 [US2] Implement the reducer (an object map of handlers, no `switch`), the selectors, `BackInStockOfferProvider` and `useBackInStockOffer()` in `src/contexts/BackInStockOfferContext.tsx`, following data-model §2 and the contracts §2 `BackInStockOfferApi`:
+- [X] T031 [P] [US2] Implement `buildBackInStockPreview(rawProduct: unknown, source, skuId): BackInStockPreview` in `src/utils/backInStockPreview.ts`, narrowing `unknown` with type guards and accepting only `http:`/`https:` image URLs (depends on T021).
+- [X] T032 [US2] Implement the reducer (an object map of handlers, no `switch`), the selectors, `BackInStockOfferProvider` and `useBackInStockOffer()` in `src/contexts/BackInStockOfferContext.tsx`, following data-model §2 and the contracts §2 `BackInStockOfferApi`:
   - initial state `pillPhase: 'hidden'`, `panelStatus: 'form'`, `isPanelOpen: false`, empty `subscribedSkuIds`;
   - the provider holds `pillRef` and calls `useBackInStockMeasurement()` for the pill marks (depends on T009, T022 and T031).
-- [ ] T033 [US2] Implement `useBackInStockContactForm()` in `src/hooks/useBackInStockContactForm.ts`. It reuses `src/utils/phoneCountry.js` and the existing `getSalesChannel()`, `getStoreLocaleCandidates()` and `i18n.language` reads, and runs `Promise.race([subscribe.catch(noop), delay(3000)])` with the timer cleared on settle and on unmount (depends on T023 and T032).
-- [ ] T034 [P] [US2] Implement `src/components/BackInStock/BackInStockProductPreview.tsx` and `.scss`. The block is `weni-back-in-stock-preview` with `__thumbnail` (56 px, `$fs-border-radius-medium`), `__info`, `__name` (clamped to 2 lines), `__variation-row`, `__variation`, `__tag` and `--no-image`, using `$fs-*` tokens (depends on T024 and T030).
-- [ ] T035 [P] [US2] Implement `src/components/BackInStock/BackInStockContactFields.tsx`, controlled by `draft`, `fieldErrors`, `onDraftChange` and `isDisabled`. Its markup and `weni-view-back-in-stock__*` field classes are equivalent to today's form, so the existing field styles apply (depends on T025).
-- [ ] T036 [US2] Implement `src/components/BackInStock/BackInStockPill.tsx` and `.scss`:
+- [X] T033 [US2] Implement `useBackInStockContactForm()` in `src/hooks/useBackInStockContactForm.ts`. It reuses `src/utils/phoneCountry.js` and the existing `getSalesChannel()`, `getStoreLocaleCandidates()` and `i18n.language` reads, and runs `Promise.race([subscribe.catch(noop), delay(3000)])` with the timer cleared on settle and on unmount (depends on T023 and T032).
+- [X] T034 [P] [US2] Implement `src/components/BackInStock/BackInStockProductPreview.tsx` and `.scss`. The block is `weni-back-in-stock-preview` with `__thumbnail` (56 px, `$fs-border-radius-medium`), `__info`, `__name` (clamped to 2 lines), `__variation-row`, `__variation`, `__tag` and `--no-image`, using `$fs-*` tokens (depends on T024 and T030).
+- [X] T035 [P] [US2] Implement `src/components/BackInStock/BackInStockContactFields.tsx`, controlled by `draft`, `fieldErrors`, `onDraftChange` and `isDisabled`. Its markup and `weni-view-back-in-stock__*` field classes are equivalent to today's form, so the existing field styles apply (depends on T025).
+- [X] T036 [US2] Implement `src/components/BackInStock/BackInStockPill.tsx` and `.scss`:
   - `FSButton` with `className="weni-back-in-stock-pill weni-back-in-stock-pill--{phase}"`, `Icon name="notifications"` (`__icon`) and `__label`, at the launcher offset per `.weni-widget--bottom-*`, background `var(--weni-main-color)`;
   - keyframes from research R6: enter 420 ms `cubic-bezier(.2, .8, .2, 1)`; ring `::after` 1600 ms `ease-out`, 500 ms delay, 3 iterations; bell 900 ms `ease-in-out`, 600 ms delay, 3 iterations;
   - hover from R7 (a `::before` overlay `rgba(0, 0, 0, .12)`, 150 ms `ease-out`) and `:focus-visible`;
   - an `@media (prefers-reduced-motion: reduce)` guard;
   - mobile at 540 px and below: the icon and label stay, with `max-width: calc(100vw - 2 * #{$fs-spacing-3})`;
   - `onAnimationEnd` dispatches `settlePill` (depends on T026, T029, T030 and T032).
-- [ ] T037 [US2] Implement `src/components/BackInStock/BackInStockPanel.tsx` and `.scss`:
+- [X] T037 [US2] Implement `src/components/BackInStock/BackInStockPanel.tsx` and `.scss`:
   - `section` with `aria-labelledby` and a `header`;
   - the preview, `panel_description`, the fields, and the submit `FSButton` with `isLoading`/`disabled` while `submitting`;
   - the confirmation `--confirmation`, and a 5 s auto-close in back-in-stock-only mode;
   - a white fixed background (FR-017), 400 px wide, and `calc(100vw - 2 * #{$fs-spacing-3})` at 540 px and below;
   - the header renders only the `h2` title and the close `Button`, with no bell (DV-001, accepted without an amendment, so it does not gate merge) (depends on T027, T033, T034 and T035).
-- [ ] T038 [US2] In `src/hooks/useConversationStarters.js`:
+- [X] T038 [US2] In `src/hooks/useConversationStarters.js`:
   - replace `showBackInStockNotify` for the live offer with `presentOffer({ skuId, seller, productName, preview: buildBackInStockPreview(...), source: 'pdp' })`, and use `withdrawOffer('unverifiable')` on an evaluation error;
   - call `resetForNavigation()` in `applyNavigationChange` for a different product;
   - cache `{ rawProduct, source, normalized, identity }`;
   - remove the live offer's compact chip, `startMobileAutoHide`, `pendingBackInStockRef` and chat-landing branches;
   - route `starters:simulate-unavailable` to `presentOffer` with `source: 'manual'` (depends on T032).
-- [ ] T039 [US2] In `src/components/Widget/Widget.jsx`:
+- [X] T039 [US2] In `src/components/Widget/Widget.jsx`:
   - provider order `ChatProvider > BackInStockMeasurementProvider > BackInStockOfferProvider > ConversationStartersProvider`;
   - render `BackInStockPill` when `shouldShowPill`, and `BackInStockPanel` when `isPanelOpen`, in the launcher corner, as siblings of `Chat`;
   - hide `Launcher`, `ConversationStartersCompact` and `OptInBalloon` while the offer is active;
   - in back-in-stock-only mode, render the widget only when the offer is active or the panel is open;
   - remove the US1 bubble mark for the live path, which the pill now owns (depends on T028, T036, T037 and T038).
-- [ ] T040 [US2] Update the JSDoc of `simulateUnavailableProduct` in `src/standalone.jsx`: it shows the pill and sends no measurement. `simulateBackInStockPage` is unchanged.
+- [X] T040 [US2] Update the JSDoc of `simulateUnavailableProduct` in `src/standalone.jsx`: it shows the pill and sends no measurement. `simulateBackInStockPage` is unchanged.
 
 **Checkpoint**: J1 works end to end in back-in-stock-only mode, measured as `pill`.
 
@@ -239,8 +239,8 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 
 ### Tests for User Story 3
 
-- [ ] T041 [P] [US3] Extend `src/components/BackInStock/BackInStockPanel.test.tsx` for SA mode: the confirmation shows `wait_prompt` and the `show_similar_products` button, and stays open after 5 s. The button calls `onSimilarProducts`.
-- [ ] T042 [US3] Extend `src/components/Widget/Widget.test.jsx` with the J2 flow:
+- [X] T041 [P] [US3] Extend `src/components/BackInStock/BackInStockPanel.test.tsx` for SA mode: the confirmation shows `wait_prompt` and the `show_similar_products` button, and stays open after 5 s. The button calls `onSimilarProducts`.
+- [X] T042 [US3] Extend `src/components/Widget/Widget.test.jsx` with the J2 flow:
   - the launcher is hidden on an unavailable PDP and stays hidden after X;
   - submit, the confirmation, then X shows `Launcher`;
   - "similar products" calls `clearPageHistory`, opens the chat and calls `sendMessage` with only `t('back_in_stock.show_similar_products')`, never the name or phone (FR-028);
@@ -249,11 +249,11 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 
 ### Implementation for User Story 3
 
-- [ ] T043 [US3] In `src/components/Widget/Widget.jsx`:
+- [X] T043 [US3] In `src/components/Widget/Widget.jsx`:
   - dispatch `chatClosed` when `isChatOpen` turns `true → false`;
   - pass an `onSimilarProducts` handler to `BackInStockPanel` that runs `closePanel('similar_products')`, `clearPageHistory()`, `setIsChatOpen(true)` and `sendMessage(t('back_in_stock.show_similar_products'))`;
   - hide `Launcher` with `shouldHideLauncher` (depends on T039, T041 and T042).
-- [ ] T044 [US3] In `src/hooks/useConversationStarters.js`, keep the chat open in SA mode when the offer is evaluated while `isChatOpen` (no `setIsChatOpen(false)` outside back-in-stock-only mode). The closed-to-open effect no longer pushes `back-in-stock-notify` for the live offer (depends on T038).
+- [X] T044 [US3] In `src/hooks/useConversationStarters.js`, keep the chat open in SA mode when the offer is evaluated while `isChatOpen` (no `setIsChatOpen(false)` outside back-in-stock-only mode). The closed-to-open effect no longer pushes `back-in-stock-notify` for the live offer (depends on T038).
 
 **Checkpoint**: J1 and J2 both pass independently.
 
@@ -267,7 +267,7 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 
 ### Tests for User Story 4
 
-- [ ] T045 [US4] Extend `src/hooks/useConversationStarters.test.js`:
+- [X] T045 [US4] Extend `src/hooks/useConversationStarters.test.js`:
   - a `history.replaceState` with a new `?skuId=` re-evaluates on the cached product without calling `resolveProductData`;
   - an unavailable SKU dispatches `offerPresented` (the pill enters if it was hidden), and an available SKU dispatches `offerWithdrawn('available')`;
   - a cached SKU without `sellers` triggers one `resolveProductData`, then `withdrawOffer('unverifiable')` if still unverifiable (R5);
@@ -275,18 +275,18 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
   - a different product calls `resetForNavigation` and `endVisit`;
   - `back_in_stock_variation_changed { fromSkuId, toSkuId, panelOpen }` is logged;
   - `trackStorefrontEvent` is called once for the whole multi-switch journey.
-- [ ] T046 [P] [US4] Extend `src/contexts/BackInStockOfferContext.test.tsx`:
+- [X] T046 [P] [US4] Extend `src/contexts/BackInStockOfferContext.test.tsx`:
   - with the panel open, `offerPresented` with another unavailable SKU updates `offer.skuId` and `preview` only;
   - `offerWithdrawn` while the panel is open keeps everything;
   - after `submitSettled`, the same SKU stays `hidden`, and another unavailable SKU enters.
 
 ### Implementation for User Story 4
 
-- [ ] T047 [US4] In `applyNavigationChange` in `src/hooks/useConversationStarters.js`, when `pathname` is unchanged, compare `getSelectedSkuId()` with the last evaluated SKU before the starters early-return. On a change:
+- [X] T047 [US4] In `applyNavigationChange` in `src/hooks/useConversationStarters.js`, when `pathname` is unchanged, compare `getSelectedSkuId()` with the last evaluated SKU before the starters early-return. On a change:
   - if the cached `normalized.items` has that `itemId` with non-empty `sellers`, call `evaluateBackInStockOffer({ product: normalized, selectedSkuId })`;
   - otherwise resolve again once;
   - then dispatch `presentOffer` or `withdrawOffer`, and log `back_in_stock_variation_changed` (depends on T038 and T045).
-- [ ] T048 [US4] In `src/hooks/useConversationStarters.js`, on a pathname change that resolves to the same identity (the FastStore variant), take the variation path from T047 instead of `resetStartersState()` and `resetForNavigation()`, and do not close the chat in back-in-stock-only mode (depends on T014 and T047).
+- [X] T048 [US4] In `src/hooks/useConversationStarters.js`, on a pathname change that resolves to the same identity (the FastStore variant), take the variation path from T047 instead of `resetStartersState()` and `resetForNavigation()`, and do not close the chat in back-in-stock-only mode (depends on T014 and T047).
 
 **Checkpoint**: J1 to J3 pass. Variation switches add no extra request on VTEX IO, and no extra appearance.
 
@@ -298,7 +298,7 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 
 **Independent Test**: on a project that had back in stock on before the release, an unavailable PDP shows the pill after it, and nothing changed in Settings.
 
-- [ ] T049 [US5] Update `README.md`: the pill offer replaces the bubble on unavailable PDPs in both modes, color and position come from `mainColor`/`launcherColor` and `position`, `simulateUnavailableProduct` shows the pill, and `simulateBackInStockPage` still opens the legacy form for debugging.
+- [X] T049 [US5] Update `README.md`: the pill offer replaces the bubble on unavailable PDPs in both modes, color and position come from `mainColor`/`launcherColor` and `position`, `simulateUnavailableProduct` shows the pill, and `simulateBackInStockPage` still opens the legacy form for debugging.
 - [ ] T050 [US5] Tag `X.Y.Z-staging`, run all of quickstart §3.2 at desktop and 375 px on one VTEX IO and one FastStore store in both modes, on the latest stable Chrome (desktop and Android), Safari (macOS and iOS), Firefox and Edge (NFR-005), including the `/_v/private/storefront-events` `202` check. Record the measured `elapsedMs`, the variation timings and the list of pages checked as SC-002 evidence in `specs/017-back-in-stock-pill/qa/sc-002-evidence.md`.
 - [ ] T051 [US5] Before tagging the release, confirm in `specs/017-back-in-stock-pill/spec.md` that:
   - at least 30 days have passed since the baseline release (T020) reached every store;
@@ -313,9 +313,9 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T052 [P] Check that every new file is under 350 lines and has no `any`, and that no `switch` maps inputs to outputs (Principles VIII, IX, X) across `src/components/BackInStock/`, `src/contexts/BackInStock*.tsx`, `src/hooks/useBackInStock*.ts`, `src/utils/backInStock*.ts` and `src/types/storefrontEvents.ts`.
-- [ ] T053 [P] Check for leaks: `rg` across `src/` for `recordConversationStarterEvent` and `trackStorefrontEvent` call sites passing `name`, `phone`, `ddi`, `nationalNumber` or `draft` must find none. Also confirm that no `console.log` was added in `src/` (Principle III, FR-035).
-- [ ] T054 Run the full gate (`npx prettier --write` on changed files, `npm run lint`, `npm run typecheck`, `npm test -- --coverage`) with all four coverage metrics at or above 80%, as configured in `jest.config.js` and the CI `COVERAGE_THRESHOLD`.
+- [X] T052 [P] Check that every new file is under 350 lines and has no `any`, and that no `switch` maps inputs to outputs (Principles VIII, IX, X) across `src/components/BackInStock/`, `src/contexts/BackInStock*.tsx`, `src/hooks/useBackInStock*.ts`, `src/utils/backInStock*.ts` and `src/types/storefrontEvents.ts`.
+- [X] T053 [P] Check for leaks: `rg` across `src/` for `recordConversationStarterEvent` and `trackStorefrontEvent` call sites passing `name`, `phone`, `ddi`, `nationalNumber` or `draft` must find none. Also confirm that no `console.log` was added in `src/` (Principle III, FR-035).
+- [X] T054 Run the full gate (`npx prettier --write` on changed files, `npm run lint`, `npm run typecheck`, `npm test -- --coverage`) with all four coverage metrics at or above 80%, as configured in `jest.config.js` and the CI `COVERAGE_THRESHOLD`.
 - [ ] T055 When the DV-001 amendment is approved in `weni-ai/vtex-cx-experience-specs`: update `Pinned version` and Divergences in `specs/017-back-in-stock-pill/spec.md` and `plan.md` Inherited Context, then update `specs/017-back-in-stock-pill/checklists/requirements.md`. When a tag exists for the product spec or `arch-v1`, swap it in the same way (non-blocking).
 
 ---
@@ -403,6 +403,13 @@ Task: "Implement src/utils/backInStockPreview.ts"
 - **Formatting**: the repository has no Prettier config, so a bare `npx prettier --write` falls back to Prettier's defaults (double quotes) and rewrites whole files. Format with `npx eslint --fix <files>` instead: `@weni/eslint-config` carries the Prettier options through `eslint-plugin-prettier`.
 - **Jest in the agent sandbox**: run with `--runInBand`. Jest workers fail with `kill EACCES` there.
 - **T009 deviation**: the `storefrontEvent:error` subscription lives in `BackInStockMeasurementProvider`, so it registers once per widget. It does not live in `useBackInStockMeasurement`, which has several callers and would log every error once per caller.
+- **Delivery B (2026-12-01)**: T021 to T049 and T052 to T054 are implemented. The gate is green: lint and typecheck clean, 87 suites and 1795 tests passing, coverage 92.21% statements, 86.87% branches, 91.15% functions, 93.15% lines. `npm run build:standalone` compiles. Deviations from the plan:
+  - The reducer, state types and selectors live in `src/utils/backInStockOfferState.ts`, which keeps `BackInStockOfferContext.tsx` under 350 lines (224 and 200 lines).
+  - `useConversationStarters.js` grew from 892 to 983 lines instead of shrinking. The variation re-evaluation and the product cache outweigh the removed chip code. The spec and the plan are corrected.
+  - `BackInStockContactFields.tsx` imports `../../views/BackInStockNotify.scss` with a relative path. Jest resolves the `@/` alias before its SCSS stub, so an aliased stylesheet import breaks the test run.
+  - The pill keeps focus through a wrapper `span`, because `FSButton` does not forward refs.
+  - `src/types/ambient.d.ts` gained the React APIs, events, elements and JS module declarations the new TSX needs (there is no `@types/react` in the project).
+  - Known limit (FR-003): after an SPA navigation away from the PDP, the pill can stay up to the existing 300 ms navigation debounce before it resets. That is the same window the bubble had.
 - **Setup script**: `.specify/scripts/bash/setup-tasks.sh` failed with `resolve_template: command not found` (the scripts and `common.sh` are on different versions). This file was generated from `.specify/templates/tasks-template.md` directly.
 - Commit after each task or logical group, with conventional commits (Principle VI). Examples: `feat: track back-in-stock offer visits`, `feat: add back-in-stock pill offer`.
 - DV-001 (panel header without the bell) is accepted without an amendment by developer decision on 2026-12-01, and gates nothing.

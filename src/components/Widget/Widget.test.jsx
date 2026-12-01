@@ -1,6 +1,7 @@
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent } from '@testing-library/react';
 import Widget from './Widget';
 import WeniWebchatService from '@weni/webchat-service';
+import { PANEL_AUTO_CLOSE_MS } from '@/components/BackInStock/BackInStockPanel';
 
 function latestService() {
   return globalThis.__webchatServiceLatest;
@@ -18,25 +19,41 @@ const mockStarters = {
   couponPercent: null,
   handleWhatsappOffersClick: jest.fn(),
   dismissWhatsappOffersBalloon: jest.fn(),
-  isBackInStockNotify: false,
-  source: null,
 };
 
-const mockVisit = { identity: null };
+const mockBackInStock = { visitIdentity: null, offer: null };
 
+// Stands in for useConversationStarters, which starts the visit and presents
+// the offer once the product page resolves.
 jest.mock('@/contexts/ConversationStartersContext', () => {
+  const { useEffect } = jest.requireActual('react');
   const { useBackInStockMeasurement } = jest.requireActual(
     '@/hooks/useBackInStockMeasurement',
+  );
+  const { useBackInStockOffer } = jest.requireActual(
+    '@/contexts/BackInStockOfferContext',
   );
   return {
     ConversationStartersProvider: ({ children }) => {
       const measurement = useBackInStockMeasurement();
-      if (mockVisit.identity) measurement.startVisit(mockVisit.identity);
+      const { presentOffer } = useBackInStockOffer();
+      useEffect(() => {
+        if (mockBackInStock.visitIdentity) {
+          measurement.startVisit(mockBackInStock.visitIdentity);
+        }
+        if (mockBackInStock.offer) presentOffer(mockBackInStock.offer);
+      }, []);
       return children;
     },
     useConversationStarters: () => mockStarters,
   };
 });
+
+jest.mock('@/utils/phoneCountry', () => ({
+  ...jest.requireActual('@/utils/phoneCountry'),
+  readInitialPhoneCountry: () => ({ alpha2: 'BR', ddi: '+55' }),
+  loadStoreCountryAlpha3: () => Promise.resolve('BRA'),
+}));
 
 const baseConfig = {
   socketUrl: 'wss://example.test',
@@ -44,23 +61,71 @@ const baseConfig = {
   host: 'https://example.test',
 };
 
+const backInStockOnlyConfig = {
+  host: 'https://example.test',
+  shoppingAssistantDisabled: true,
+  unavailableProductNotify: true,
+};
+
+const liveOffer = {
+  skuId: '27',
+  seller: '1',
+  productName: 'Cool Shoe',
+  preview: {
+    productName: 'Cool Shoe',
+    variationLabel: 'Blue · XS',
+    imageUrl: null,
+  },
+  source: 'pdp',
+};
+
+function presentLiveOffer(overrides = {}) {
+  mockBackInStock.visitIdentity = 'mystore:PRODUCT-1';
+  mockBackInStock.offer = { ...liveOffer, ...overrides };
+}
+
+function queryPill() {
+  return screen.queryByRole('button', { name: "Notify me when it's back" });
+}
+
+function trackedEvents() {
+  return latestService().trackStorefrontEvent.mock.calls.map(
+    ([input]) => input.name,
+  );
+}
+
+async function fillAndSubmit() {
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ana' } });
+  fireEvent.change(screen.getByLabelText('WhatsApp number'), {
+    target: { value: '11999999999' },
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Notify me' }));
+  });
+}
+
 describe('Widget', () => {
   beforeEach(() => {
-    mockStarters.isBackInStockNotify = false;
     mockStarters.isOptInBalloonVisible = false;
     mockStarters.questions = [];
     mockStarters.isCompactVisible = false;
     mockStarters.isHiding = false;
-    mockStarters.source = null;
-    mockVisit.identity = null;
+    mockBackInStock.visitIdentity = null;
+    mockBackInStock.offer = null;
     WeniWebchatService.connectCalls = 0;
     WeniWebchatService.sendCalls = 0;
     WeniWebchatService.simulatedCalls = 0;
     globalThis.__webchatServiceLatest = undefined;
+    window.matchMedia = jest.fn().mockReturnValue({
+      matches: false,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    });
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
+    jest.useRealTimers();
   });
 
   it('renders the widget container', () => {
@@ -118,17 +183,13 @@ describe('Widget', () => {
     expect(service.constructor.connectCalls || 0).toBe(0);
     expect(service.constructor.sendCalls || 0).toBe(0);
     expect(service.constructor.simulatedCalls || 0).toBe(0);
-    jest.useRealTimers();
   });
 
-  it('shows the back-in-stock bubble when sampled out of render and notify is on', async () => {
+  it('shows the pill when sampled out of render and notify is on', async () => {
     jest
       .spyOn(WeniWebchatService.prototype, 'init')
       .mockResolvedValue({ shouldRender: false });
-
-    mockStarters.isBackInStockNotify = true;
-    mockStarters.questions = ['Notify me when back in stock'];
-    mockStarters.isCompactVisible = true;
+    presentLiveOffer();
 
     render(
       <Widget
@@ -139,23 +200,17 @@ describe('Widget', () => {
         }}
       />,
     );
-
     await act(async () => {});
 
-    expect(
-      screen.getByText('Notify me when back in stock'),
-    ).toBeInTheDocument();
-    expect(document.querySelector('.weni-launcher')).toBeInTheDocument();
+    expect(queryPill()).toBeInTheDocument();
+    expect(document.querySelector('.weni-launcher')).not.toBeInTheDocument();
   });
 
-  it('stays hidden when sampled out and notify is off even with an offer flag', async () => {
+  it('stays hidden when sampled out and notify is off even with an offer', async () => {
     jest
       .spyOn(WeniWebchatService.prototype, 'init')
       .mockResolvedValue({ shouldRender: false });
-
-    mockStarters.isBackInStockNotify = true;
-    mockStarters.questions = ['Notify me when back in stock'];
-    mockStarters.isCompactVisible = true;
+    presentLiveOffer();
 
     render(
       <Widget
@@ -166,7 +221,6 @@ describe('Widget', () => {
         }}
       />,
     );
-
     await act(async () => {});
 
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
@@ -177,8 +231,6 @@ describe('Widget', () => {
       .spyOn(WeniWebchatService.prototype, 'init')
       .mockResolvedValue({ shouldRender: false });
 
-    mockStarters.isBackInStockNotify = false;
-
     render(
       <Widget
         config={{
@@ -188,128 +240,182 @@ describe('Widget', () => {
         }}
       />,
     );
-
     await act(async () => {});
 
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 
-  it('shows the back-in-stock bubble without the opt-in balloon', () => {
-    mockStarters.isBackInStockNotify = true;
+  it('shows the launcher and no pill without an offer', () => {
+    render(<Widget config={baseConfig} />);
+
+    expect(document.querySelector('.weni-launcher')).toBeInTheDocument();
+    expect(queryPill()).not.toBeInTheDocument();
+  });
+
+  it('replaces the launcher, the starters and the opt-in balloon with the pill', () => {
+    presentLiveOffer();
     mockStarters.isOptInBalloonVisible = true;
-    mockStarters.questions = ['Notify me when back in stock'];
+    mockStarters.questions = ['Is it waterproof?'];
     mockStarters.isCompactVisible = true;
 
-    render(
-      <Widget
-        config={{
-          ...baseConfig,
-          shoppingAssistantDisabled: true,
-        }}
-      />,
-    );
+    render(<Widget config={baseConfig} />);
 
-    expect(
-      screen.getByText('Notify me when back in stock'),
-    ).toBeInTheDocument();
-    expect(document.querySelector('.weni-launcher')).toBeInTheDocument();
+    expect(queryPill()).toBeInTheDocument();
+    expect(document.querySelector('.weni-launcher')).not.toBeInTheDocument();
+    expect(screen.queryByText('Is it waterproof?')).not.toBeInTheDocument();
     expect(
       document.querySelector('.weni-opt-in-balloon'),
     ).not.toBeInTheDocument();
   });
 
-  describe('back-in-stock bubble measurement', () => {
-    function showBubble({ source = 'pdp' } = {}) {
-      mockVisit.identity = 'mystore:PRODUCT-1';
-      mockStarters.isBackInStockNotify = true;
-      mockStarters.questions = ['Notify me when back in stock'];
-      mockStarters.isCompactVisible = true;
-      mockStarters.source = source;
-    }
+  it('counts the pill appearance once, with the pill format', () => {
+    presentLiveOffer();
 
-    function trackedEvents() {
-      return latestService().trackStorefrontEvent.mock.calls.map(
-        ([input]) => input,
+    render(<Widget config={baseConfig} />);
+
+    expect(latestService().trackStorefrontEvent).toHaveBeenCalledWith({
+      name: 'back_in_stock_offer_shown',
+      attributes: {
+        visitMode: 'with_shopping_assistant',
+        offerFormat: 'pill',
+      },
+    });
+  });
+
+  it('keeps the pill on screen on mobile, with no auto-hide', () => {
+    jest.useFakeTimers();
+    window.matchMedia = jest.fn().mockReturnValue({
+      matches: true,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    });
+    presentLiveOffer();
+
+    render(<Widget config={backInStockOnlyConfig} />);
+    act(() => {
+      jest.advanceTimersByTime(10000);
+    });
+
+    expect(queryPill()).toBeInTheDocument();
+  });
+
+  describe('back-in-stock-only journey', () => {
+    it('opens the panel, keeps the draft across X, confirms and closes itself', async () => {
+      jest.useFakeTimers();
+      presentLiveOffer();
+      render(<Widget config={backInStockOnlyConfig} />);
+
+      fireEvent.click(queryPill());
+      expect(queryPill()).not.toBeInTheDocument();
+      expect(document.querySelector('.weni-launcher')).not.toBeInTheDocument();
+      expect(screen.getByText('Blue · XS')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Not now' }),
+      ).not.toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Ana' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(queryPill()).toHaveClass('weni-back-in-stock-pill--idle');
+
+      fireEvent.click(queryPill());
+      expect(screen.getByLabelText('Name')).toHaveValue('Ana');
+
+      await fillAndSubmit();
+      expect(screen.getByText("You're all set!")).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Show me similar products' }),
+      ).not.toBeInTheDocument();
+      expect(latestService().subscribeBackInStock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skuId: '27',
+          visitMode: 'without_shopping_assistant',
+          offerFormat: 'pill',
+        }),
       );
-    }
 
-    it('counts one appearance when the chip is on screen with the chat closed', () => {
-      showBubble();
-
-      render(<Widget config={baseConfig} />);
-
+      act(() => {
+        jest.advanceTimersByTime(PANEL_AUTO_CLOSE_MS);
+      });
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
       expect(trackedEvents()).toEqual([
-        {
-          name: 'back_in_stock_offer_shown',
-          attributes: {
-            visitMode: 'with_shopping_assistant',
-            offerFormat: 'bubble',
-          },
-        },
+        'back_in_stock_offer_shown',
+        'back_in_stock_panel_opened',
       ]);
     });
 
-    it('sends the visit without the assistant in back-in-stock-only mode', () => {
-      showBubble();
+    it('never opens the panel on its own', () => {
+      jest.useFakeTimers();
+      presentLiveOffer();
+      render(<Widget config={backInStockOnlyConfig} />);
 
-      render(
-        <Widget
-          config={{
-            host: 'https://example.test',
-            shoppingAssistantDisabled: true,
-          }}
-        />,
-      );
+      act(() => {
+        jest.advanceTimersByTime(10000);
+      });
 
-      expect(trackedEvents()).toEqual([
-        {
-          name: 'back_in_stock_offer_shown',
-          attributes: {
-            visitMode: 'without_shopping_assistant',
-            offerFormat: 'bubble',
-          },
-        },
-      ]);
+      expect(screen.queryByRole('region')).not.toBeInTheDocument();
     });
+  });
 
-    it('counts nothing while the chat is open', () => {
+  describe('journey with the shopping assistant visible', () => {
+    it('keeps the launcher hidden until the submission, then hands over to the chat', async () => {
       const originalScrollIntoView = Element.prototype.scrollIntoView;
       Element.prototype.scrollIntoView = jest.fn();
-      showBubble();
+      presentLiveOffer();
+      render(<Widget config={baseConfig} />);
 
-      render(<Widget config={{ ...baseConfig, startFullScreen: true }} />);
+      fireEvent.click(queryPill());
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(document.querySelector('.weni-launcher')).not.toBeInTheDocument();
 
-      expect(trackedEvents()).toEqual([]);
+      fireEvent.click(queryPill());
+      await fillAndSubmit();
+      expect(
+        screen.getByText('While you wait, want to see similar products?'),
+      ).toBeInTheDocument();
+
+      act(() => {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Show me similar products' }),
+        );
+      });
+
+      expect(latestService().state.messages.at(-1).text).toBe(
+        'Show me similar products',
+      );
+      expect(JSON.stringify(latestService().state.messages)).not.toMatch(
+        /Ana|99999/,
+      );
+      expect(screen.getByRole('complementary')).toHaveClass(
+        'weni-widget--open',
+      );
+      expect(screen.queryByRole('region')).not.toBeInTheDocument();
       Element.prototype.scrollIntoView = originalScrollIntoView;
     });
 
-    it('counts the appearance once when the chip hides and shows again', () => {
-      showBubble();
-      const { rerender } = render(<Widget config={baseConfig} />);
-
-      mockStarters.isCompactVisible = false;
-      rerender(<Widget config={baseConfig} />);
-      mockStarters.isCompactVisible = true;
-      rerender(<Widget config={baseConfig} />);
-
-      expect(trackedEvents()).toHaveLength(1);
-    });
-
-    it('counts nothing for a simulated offer', () => {
-      showBubble({ source: 'manual' });
-
+    it('shows the launcher after the confirmation is closed', async () => {
+      presentLiveOffer();
       render(<Widget config={baseConfig} />);
 
-      expect(trackedEvents()).toEqual([]);
+      fireEvent.click(queryPill());
+      await fillAndSubmit();
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      expect(document.querySelector('.weni-launcher')).toBeInTheDocument();
+      expect(queryPill()).not.toBeInTheDocument();
     });
 
-    it('counts nothing without a visit', () => {
-      showBubble();
-      mockVisit.identity = null;
+    it('waits for the chat to close before showing the pill', () => {
+      const originalScrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = jest.fn();
+      presentLiveOffer();
 
-      render(<Widget config={baseConfig} />);
+      render(<Widget config={{ ...baseConfig, startFullScreen: true }} />);
 
+      expect(queryPill()).not.toBeInTheDocument();
       expect(trackedEvents()).toEqual([]);
+      Element.prototype.scrollIntoView = originalScrollIntoView;
     });
   });
 });

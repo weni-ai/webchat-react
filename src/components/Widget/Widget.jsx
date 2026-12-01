@@ -5,12 +5,17 @@ import Launcher from '@/components/Launcher/Launcher';
 import { ConversationStartersCompact } from '@/components/ConversationStarters/ConversationStarters';
 import { OptInBalloon } from '@/components/OptInBalloon/OptInBalloon';
 import { ChatProvider, useChatContext } from '@/contexts/ChatContext.jsx';
+import { BackInStockPanel } from '@/components/BackInStock/BackInStockPanel';
+import { BackInStockPill } from '@/components/BackInStock/BackInStockPill';
 import { BackInStockMeasurementProvider } from '@/contexts/BackInStockMeasurementContext';
+import {
+  BackInStockOfferProvider,
+  useBackInStockOffer,
+} from '@/contexts/BackInStockOfferContext';
 import {
   ConversationStartersProvider,
   useConversationStarters,
 } from '@/contexts/ConversationStartersContext';
-import { useBackInStockMeasurement } from '@/hooks/useBackInStockMeasurement';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import './Widget.scss';
 import { useEffect } from 'react';
@@ -42,7 +47,10 @@ function WidgetContent() {
   const {
     isChatFullscreen,
     isChatOpen,
+    setIsChatOpen,
     clearTooltipMessage,
+    clearPageHistory,
+    sendMessage,
     config,
     shouldRender,
     isWelcomeTooltip,
@@ -62,31 +70,43 @@ function WidgetContent() {
     couponPercent,
     handleWhatsappOffersClick,
     dismissWhatsappOffersBalloon,
-    isBackInStockNotify,
-    source: startersSource,
   } = useConversationStarters();
-  const { markOfferShown } = useBackInStockMeasurement();
+
+  const {
+    state: backInStockState,
+    isOfferActive,
+    shouldShowPill,
+    shouldHideLauncher,
+    openPanel,
+    closePanel,
+  } = useBackInStockOffer();
 
   const isChatFullscreenAndOpen = isChatFullscreen && isChatOpen;
   const isChatOpenOnNotifyPage =
     isChatOpen && currentPage?.view === 'back-in-stock-notify';
+  const isBackInStockPanelOpen = backInStockState.isPanelOpen;
   const shouldRenderWidgetContent =
-    !isBackInStockOnlyMode || isBackInStockNotify || isChatOpenOnNotifyPage;
+    !isBackInStockOnlyMode ||
+    isOfferActive ||
+    isBackInStockPanelOpen ||
+    isChatOpenOnNotifyPage;
   const isHiddenByRenderSample =
     shouldRender === false && !isBackInStockOnlyMode;
   const shouldShowOptInBalloon =
-    isOptInBalloonVisible && !isChatOpen && !isBackInStockOnlyMode;
+    isOptInBalloonVisible &&
+    !isChatOpen &&
+    !isBackInStockOnlyMode &&
+    !shouldHideLauncher;
   const isCompactStartersVisible =
     !shouldShowOptInBalloon &&
+    !shouldHideLauncher &&
     questions.length > 0 &&
     isCompactVisible &&
     !isChatOpen;
   const shouldShowCompactStarters = isCompactStartersVisible || isHiding;
+  const shouldShowBackInStockPill = shouldShowPill && !config.embedded;
   const hideNotification =
     (hasShownCompactStarters || isLoading) && isWelcomeTooltip;
-  const isWidgetVisible = !isHiddenByRenderSample && shouldRenderWidgetContent;
-  const isBackInStockChipOnScreen =
-    isWidgetVisible && isBackInStockNotify && isCompactStartersVisible;
 
   useEffect(() => {
     if (isChatOpen) {
@@ -94,15 +114,14 @@ function WidgetContent() {
     }
   }, [isChatOpen]);
 
-  useEffect(() => {
-    if (!isBackInStockChipOnScreen) return;
-    markOfferShown({
-      offerFormat: 'bubble',
-      source: startersSource === 'manual' ? 'manual' : 'pdp',
-    });
-  }, [isBackInStockChipOnScreen]);
+  function handleSimilarProducts() {
+    closePanel('similar_products');
+    clearPageHistory();
+    setIsChatOpen(true);
+    sendMessage(t('back_in_stock.show_similar_products'));
+  }
 
-  if (!isWidgetVisible) {
+  if (isHiddenByRenderSample || !shouldRenderWidgetContent) {
     return null;
   }
 
@@ -147,7 +166,13 @@ function WidgetContent() {
               position={config.position}
             />
           )}
-          <Launcher hideNotification={hideNotification} />
+          {isBackInStockPanelOpen && (
+            <BackInStockPanel onSimilarProducts={handleSimilarProducts} />
+          )}
+          {shouldShowBackInStockPill && <BackInStockPill onOpen={openPanel} />}
+          {!shouldHideLauncher && (
+            <Launcher hideNotification={hideNotification} />
+          )}
         </>
       )}
     </aside>
@@ -179,9 +204,11 @@ export function Widget({ config, theme = null }) {
     <ThemeProvider theme={theme}>
       <ChatProvider config={config}>
         <BackInStockMeasurementProvider>
-          <ConversationStartersProvider>
-            <WidgetContent />
-          </ConversationStartersProvider>
+          <BackInStockOfferProvider>
+            <ConversationStartersProvider>
+              <WidgetContent />
+            </ConversationStartersProvider>
+          </BackInStockOfferProvider>
         </BackInStockMeasurementProvider>
       </ChatProvider>
     </ThemeProvider>

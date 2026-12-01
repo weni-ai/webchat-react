@@ -52,7 +52,7 @@ The same tracker module serves both releases, with `offerFormat` `bubble` or `pi
 
 1. **Clean Code & Readability (Principles VII, IX, X)**: PASS.
    - English identifiers, and no "BIS" abbreviation in code.
-   - Every new module stays under 350 lines. The offer state moves out of the 892-line `useConversationStarters.js` (net reduction).
+   - Every new module stays under 350 lines. The offer state moves out of the 892-line `useConversationStarters.js`; the variation re-evaluation still grows it to 983 lines (see Complexity Tracking).
    - JSX decisions use named booleans (`shouldShowPill`, `shouldHideLauncher`).
    - The reducer and the motion phase dispatch through object maps, not `switch`.
 2. **Dependencies & Versioned Contracts (Principles II, IV, VIII)**: PASS.
@@ -145,8 +145,8 @@ package.json                                   # MODIFIED (A follow-up): peer @w
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
-| `useConversationStarters.js`, `Widget.jsx` and `BackInStockNotify.jsx` are modified without migrating to TypeScript (Principle VIII, SHOULD) | The edits are targeted: tracker calls, a visit boundary, two subscribe fields and a render switch. B removes code from the hook. | Migrating the 892-line hook in the same PRs would multiply the review surface of releases that reach every store at once, with no behavior gain. |
-| `useConversationStarters.js` stays over 350 lines (Principle IX, pre-existing) | It still owns product resolution, starters and navigation. | Splitting product resolution out is a separate refactor. This plan reduces the file and does not grow it. |
+| `useConversationStarters.js`, `Widget.jsx` and `BackInStockNotify.jsx` are modified without migrating to TypeScript (Principle VIII, SHOULD) | The edits are targeted: tracker calls, a visit boundary, two subscribe fields and a render switch. B removes the chip code but adds the variation re-evaluation, so the hook grows from 892 to 983 lines. | Migrating the 892-line hook in the same PRs would multiply the review surface of releases that reach every store at once, with no behavior gain. |
+| `useConversationStarters.js` stays over 350 lines (Principle IX, pre-existing) | It still owns product resolution, starters and navigation. | Splitting product resolution out is a separate refactor. Delivery B grows the file from 892 to 983 lines; splitting product resolution and offer evaluation out of it is follow-up refactoring. |
 | Product spec and architecture pinned by commit, without tags (Principle V) | The developer decided on 2026-12-01 that tags will not be created now and must not block the speckit flow. | Waiting for tags would stall every repository implementing 012. A commit SHA is equally immutable. |
 | DV-001: panel header without the bell, against FR-011 (Principle V) | Developer decision on 2026-12-01 to follow the final Figma. | Silently following Figma is forbidden. The divergence is recorded, and only the header task is gated (see Divergence Gate). |
 
