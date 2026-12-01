@@ -259,6 +259,8 @@ describe('BackInStockNotify', () => {
       salesChannel: null,
       storeLocales: ['pt-BR'],
       language: 'pt',
+      visitMode: 'with_shopping_assistant',
+      offerFormat: 'bubble',
     });
     expect(
       screen.getByText(
@@ -466,5 +468,36 @@ describe('BackInStockNotify', () => {
       expect(screen.getByText("You're all set!")).toBeInTheDocument();
     });
     expect(setCloseOnlyHeader).toHaveBeenCalledWith(true);
+  });
+
+  it('sends the visit without the assistant in back-in-stock-only mode', async () => {
+    useChatContext.mockReturnValue({
+      clearPageHistory,
+      sendMessage,
+      setIsChatOpen,
+      setCloseOnlyHeader,
+      isBackInStockOnlyMode: true,
+      isShoppingAssistantDisabled: true,
+      service: { validateBackInStockContact, subscribeBackInStock },
+    });
+
+    render(
+      <BackInStockNotify
+        productName="Cool Shoe"
+        skuId="27"
+      />,
+    );
+    fillName();
+    fillValidPhone();
+    fireEvent.click(screen.getByRole('button', { name: 'Notify me' }));
+
+    await waitFor(() => {
+      expect(subscribeBackInStock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          visitMode: 'without_shopping_assistant',
+          offerFormat: 'bubble',
+        }),
+      );
+    });
   });
 });

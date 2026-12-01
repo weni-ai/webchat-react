@@ -38,15 +38,15 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 
 **Purpose**: confirm a green baseline, and add the contract types and the service mock that every later task compiles and tests against.
 
-- [ ] T001 Run the baseline gate on branch `017-back-in-stock-pill` (`npm run lint`, `npm run typecheck`, `npm test -- --coverage`, the scripts in `package.json`) and record any pre-existing failure in `specs/017-back-in-stock-pill/tasks.md` Notes before changing code
-- [ ] T002 [P] Create `src/types/storefrontEvents.ts`, mirroring the architecture contract `webchat-service-storefront-events` 1.0.0 verbatim:
+- [X] T001 Run the baseline gate on branch `017-back-in-stock-pill` (`npm run lint`, `npm run typecheck`, `npm test -- --coverage`, the scripts in `package.json`) and record any pre-existing failure in `specs/017-back-in-stock-pill/tasks.md` Notes before changing code
+- [X] T002 [P] Create `src/types/storefrontEvents.ts`, mirroring the architecture contract `webchat-service-storefront-events` 1.0.0 verbatim:
   - `VisitMode = 'with_shopping_assistant' | 'without_shopping_assistant'`
   - `OfferFormat = 'bubble' | 'pill'`
   - `StorefrontEventName = 'back_in_stock_offer_shown' | 'back_in_stock_panel_opened'`
   - `TrackStorefrontEventInput = { name: StorefrontEventName; attributes: { visitMode: VisitMode; offerFormat: OfferFormat } }`, with no other key allowed (FR-035)
   - `StorefrontEventErrorPayload = { code: 'VALIDATION' | 'HTTP' | 'NETWORK' | 'TIMEOUT'; eventName: string; status?: number; attempt: number }`
   - `SubscribeBackInStockMeasurementFields = { visitMode?: VisitMode; offerFormat?: OfferFormat }`
-- [ ] T003 [P] Add `trackStorefrontEvent = jest.fn()` to the `WeniWebchatService` mock in `test/__mocks__/@weni/webchat-service.js`. `storefrontEvent:error` is triggered through the existing `emit`. Keep `evaluateBackInStockOffer`, `validateBackInStockContact` and `subscribeBackInStock` unchanged.
+- [X] T003 [P] Add `trackStorefrontEvent = jest.fn()` and `getSessionId = jest.fn(() => 'session-test-id')` to the `WeniWebchatService` mock in `test/__mocks__/@weni/webchat-service.js`. `storefrontEvent:error` is triggered through the existing `emit`. Keep `evaluateBackInStockOffer`, `validateBackInStockContact` and `subscribeBackInStock` unchanged.
 
 ---
 
@@ -56,7 +56,7 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 
 **⚠️ CRITICAL**: no user story work can begin until this phase is complete.
 
-- [ ] T004 [P] Write `src/utils/backInStockMeasurement.test.ts` covering every operation in the `data-model.md` §1 table:
+- [X] T004 [P] Write `src/utils/backInStockMeasurement.test.ts` covering every operation in the `data-model.md` §1 table:
   - `startVisit` with a new identity creates a visit with both flags `false`; with the same identity it is a no-op.
   - `endVisit` sets `identity = null`.
   - `markOfferShown` emits `back_in_stock_offer_shown` only when a visit exists and `!hasCountedAppearance`.
@@ -64,24 +64,25 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
   - Nothing is emitted without a visit.
   - `toVisitMode(true) === 'without_shopping_assistant'` and `toVisitMode(false) === 'with_shopping_assistant'`.
   - The emitted object is exactly `{ name, attributes: { visitMode, offerFormat } }`.
-- [ ] T005 Implement `createBackInStockVisitTracker({ track })` and `toVisitMode(isBackInStockOnlyMode)` in `src/utils/backInStockMeasurement.ts`. Requirements:
+- [X] T005 Implement `createBackInStockVisitTracker({ track })` and `toVisitMode(isBackInStockOnlyMode)` in `src/utils/backInStockMeasurement.ts`. Requirements:
   - pure, with no React and no timers;
   - visit identity `${account}:${productId}`, falling back to `${account}:${pathname}` when there is no product ID;
   - returns `{ emitted: boolean }` from each mark, for the debug log `counted` field (depends on T002 and T004).
-- [ ] T006 [P] Write `src/contexts/BackInStockMeasurementContext.test.tsx`:
+- [X] T006 [P] Write `src/contexts/BackInStockMeasurementContext.test.tsx`:
   - one tracker instance per provider, kept across re-renders;
   - two providers are isolated;
   - the hook outside the provider throws a descriptive error.
-- [ ] T007 Implement `BackInStockMeasurementProvider` and the context in `src/contexts/BackInStockMeasurementContext.tsx`. It creates the tracker with `useRef` and binds `track` to `service.trackStorefrontEvent` from `useChatContext()` (depends on T005 and T006).
-- [ ] T008 [P] Write `src/hooks/useBackInStockMeasurement.test.ts`:
+- [X] T007 Implement `BackInStockMeasurementProvider` and the context in `src/contexts/BackInStockMeasurementContext.tsx`. It creates the tracker with `useRef` and binds `track` to `service.trackStorefrontEvent` from `useChatContext()` (depends on T005 and T006).
+- [X] T008 [P] Write `src/hooks/useBackInStockMeasurement.test.ts`:
   - `visitMode` is derived from `isBackInStockOnlyMode`;
   - marks are dropped when `config.embedded` is true or `source === 'manual'`;
   - a no-op without throwing when `typeof service.trackStorefrontEvent !== 'function'`;
   - debug log entries `back_in_stock_visit_started { productIdentity }`, `back_in_stock_visit_ended { reason }`, `back_in_stock_offer_shown { skuId, visitMode, offerFormat, elapsedMs, counted }` and `back_in_stock_panel_opened { skuId, offerFormat, counted }`;
   - `storefrontEvent:error` is mirrored as `back_in_stock_track_error { code, eventName, status, attempt }`;
+  - every entry includes `sessionId` from `service.getSessionId?.()` when it returns a non-empty string, and omits the key otherwise. `sessionId` never goes into `trackStorefrontEvent` (FR-035);
   - no entry contains a name, phone, DDI or draft.
-- [ ] T009 Implement `useBackInStockMeasurement()` in `src/hooks/useBackInStockMeasurement.ts`, exposing `startVisit(identity)`, `endVisit(reason: 'navigation' | 'not_pdp' | 'other_product')`, `markOfferShown({ offerFormat, source, skuId })` and `markPanelOpened({ offerFormat, source, skuId })` as specified in `contracts/back-in-stock-widget.md` §2. It subscribes to `storefrontEvent:error` with `service.on`/`service.off` and writes through `recordConversationStarterEvent` (depends on T007 and T008).
-- [ ] T010 Mount `BackInStockMeasurementProvider` between `ChatProvider` and `ConversationStartersProvider` in `src/components/Widget/Widget.jsx`, and extend `src/components/Widget/Widget.test.jsx` to render without regressions (depends on T007).
+- [X] T009 Implement `useBackInStockMeasurement()` in `src/hooks/useBackInStockMeasurement.ts`, exposing `startVisit(identity)`, `endVisit(reason: 'navigation' | 'not_pdp' | 'other_product')`, `markOfferShown({ offerFormat, source, skuId })` and `markPanelOpened({ offerFormat, source, skuId })` as specified in `contracts/back-in-stock-widget.md` §2. It subscribes to `storefrontEvent:error` with `service.on`/`service.off` and writes through `recordConversationStarterEvent` (depends on T007 and T008).
+- [X] T010 Mount `BackInStockMeasurementProvider` between `ChatProvider` and `ConversationStartersProvider` in `src/components/Widget/Widget.jsx`, and extend `src/components/Widget/Widget.test.jsx` to render without regressions (depends on T007).
 
 **Checkpoint**: the measurement core is tested in isolation, and the widget renders unchanged.
 
@@ -95,27 +96,27 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 
 ### Tests for User Story 1
 
-- [ ] T011 [P] [US1] Extend `src/hooks/useConversationStarters.test.js`:
+- [X] T011 [P] [US1] Extend `src/hooks/useConversationStarters.test.js`:
   - resolving a PDP calls `startVisit` with `${account}:${normalized.productId}`;
   - a FastStore pathname change that resolves to the same `productId` (`isVariantOf.productGroupID`) does not start a new visit;
   - navigating to a non-PDP or another product calls `endVisit`;
   - an empty `productId` falls back to the pathname identity;
   - opening `back-in-stock-notify` from the live offer (`handleBackInStockClick` and the open effect) marks `panel_opened` with `offerFormat: 'bubble'`, while `starters:simulate-back-in-stock-page` does not.
-- [ ] T012 [P] [US1] Extend `src/components/Widget/Widget.test.jsx`:
+- [X] T012 [P] [US1] Extend `src/components/Widget/Widget.test.jsx`:
   - the back-in-stock chip rendered with the chat closed calls `trackStorefrontEvent` once with `{ name: 'back_in_stock_offer_shown', attributes: { visitMode, offerFormat: 'bubble' } }`;
   - no call while the chat is open;
   - no second call after the chip hides (mobile 5 s auto-hide) and shows again in the same visit;
   - no call for `simulateUnavailableProduct` (`source: 'manual'`) or `embedded`;
   - `visitMode` is `without_shopping_assistant` with `shoppingAssistantDisabled: true`.
-- [ ] T013 [P] [US1] Extend `src/views/BackInStockNotify.test.jsx`: `subscribeBackInStock` receives the existing payload plus `visitMode` and `offerFormat: 'bubble'`, in both modes. The confirmation still appears on rejection.
+- [X] T013 [P] [US1] Extend `src/views/BackInStockNotify.test.jsx`: `subscribeBackInStock` receives the existing payload plus `visitMode` and `offerFormat: 'bubble'`, in both modes. The confirmation still appears on rejection.
 
 ### Implementation for User Story 1
 
-- [ ] T014 [US1] In `src/hooks/useConversationStarters.js`, call `startVisit` after `normalizeForContext` in `detectAndFetchPdp`, with identity `${account}:${normalized.productId}` (pathname fallback). In `applyNavigationChange`, keep the visit when the new resolution has the same identity, and call `endVisit` otherwise, including non-PDP pages (depends on T009 and T011).
-- [ ] T015 [US1] In `src/hooks/useConversationStarters.js`, call `markPanelOpened({ offerFormat: 'bubble', source, skuId })` when the live offer pushes `back-in-stock-notify` (from `handleBackInStockClick` and the closed-to-open effect). Not from `handleSimulateBackInStockPage` (depends on T014).
-- [ ] T016 [US1] In `src/components/Widget/Widget.jsx`, add `const isBackInStockChipOnScreen = isBackInStockNotify && shouldShowCompactStarters && !isChatOpen && !isHiding`, and a `useEffect` that calls `markOfferShown({ offerFormat: 'bubble', source, skuId })` when it turns true (after the commit, so it never delays the paint) (depends on T010 and T012).
-- [ ] T017 [US1] In `src/views/BackInStockNotify.jsx`, add `visitMode: toVisitMode(isBackInStockOnlyMode)` and `offerFormat: 'bubble'` to the `service.subscribeBackInStock` call. This is a targeted edit, and nothing else in the view changes (depends on T005 and T013).
-- [ ] T018 [US1] Document in `README.md` that the widget sends `back_in_stock_offer_shown` and `back_in_stock_panel_opened` through `@weni/webchat-service`, with no personal data, once per visit and once per appearance. Note that it is a no-op until the service minor with `trackStorefrontEvent` is pinned.
+- [X] T014 [US1] In `src/hooks/useConversationStarters.js`, call `startVisit` after `normalizeForContext` in `detectAndFetchPdp`, with identity `${account}:${normalized.productId}` (pathname fallback). In `applyNavigationChange`, keep the visit when the new resolution has the same identity, and call `endVisit` otherwise, including non-PDP pages (depends on T009 and T011).
+- [X] T015 [US1] In `src/hooks/useConversationStarters.js`, call `markPanelOpened({ offerFormat: 'bubble', source, skuId })` when the live offer pushes `back-in-stock-notify` (from `handleBackInStockClick` and the closed-to-open effect). Not from `handleSimulateBackInStockPage` (depends on T014).
+- [X] T016 [US1] In `src/components/Widget/Widget.jsx`, add `const isBackInStockChipOnScreen = isBackInStockNotify && shouldShowCompactStarters && !isChatOpen && !isHiding`, and a `useEffect` that calls `markOfferShown({ offerFormat: 'bubble', source, skuId })` when it turns true (after the commit, so it never delays the paint) (depends on T010 and T012).
+- [X] T017 [US1] In `src/views/BackInStockNotify.jsx`, add `visitMode: toVisitMode(isBackInStockOnlyMode)` and `offerFormat: 'bubble'` to the `service.subscribeBackInStock` call. This is a targeted edit, and nothing else in the view changes (depends on T005 and T013).
+- [X] T018 [US1] Document in `README.md` that the widget sends `back_in_stock_offer_shown` and `back_in_stock_panel_opened` through `@weni/webchat-service`, with no personal data, once per visit and once per appearance. Note that it is a no-op until the service minor with `trackStorefrontEvent` is pinned.
 - [ ] T019 [US1] Tag `X.Y.Z-staging`, run quickstart §1 and §3.1 on one VTEX IO and one FastStore store, then release Delivery A with `npm version minor` (2.24.0 at planning time) from `package.json`.
 - [ ] T020 [US1] **Follow-up**: once `@weni/webchat-service` publishes the minor with the storefront events API, bump the peer in `package.json` (and `package-lock.json`) as a contract change. Release it, and record the day that release reaches every store as the SC-001 baseline start in `specs/017-back-in-stock-pill/spec.md` Rollout and Rollback.
 
@@ -169,16 +170,19 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
   - mounts directly as `--idle` when `matchMedia('(prefers-reduced-motion: reduce)')` matches;
   - `--idle`, with no entry class, after `panelClosed`;
   - the accessible name is `back_in_stock.pill_label`;
-  - a click calls `onOpen`.
+  - a click calls `onOpen`;
+  - with `config.position: 'bottom-left'`, the pill renders inside `.weni-widget--bottom-left` (FR-018).
 - [ ] T027 [P] [US2] Write `src/components/BackInStock/BackInStockPanel.test.tsx`:
   - the header has only the `h2` title (`panel_title`) and a close `Button` with `aria-label` `close_panel`, with **no bell** (DV-001);
   - no "Not now", back button or message input;
   - focus moves to the title on open;
-  - in back-in-stock-only mode, the confirmation (`success_title`) has no "similar products" and closes after 5000 ms or on X.
+  - in back-in-stock-only mode, the confirmation (`success_title`) has no "similar products" and closes after 5000 ms or on X;
+  - with `config.position: 'bottom-left'`, the panel has `weni-back-in-stock-panel--bottom-left` (FR-018).
 - [ ] T028 [US2] Extend `src/components/Widget/Widget.test.jsx` with the J1 flow:
   - unavailable PDP, pill with no launcher, open, type, X, a static pill with no new `back_in_stock_offer_shown`, reopen with the draft kept and no new `back_in_stock_panel_opened`;
   - submit, loading and disabled, the confirmation, auto-close after 5 s, and the pill hidden for that SKU;
-  - an available SKU, a non-PDP and an unverifiable SKU render nothing.
+  - an available SKU, a non-PDP and an unverifiable SKU render nothing;
+  - with `matchMedia('(max-width: 768px)')` matching, the pill is still in the DOM after advancing 5000 ms and later; no auto-hide (FR-008).
 
 ### Implementation for User Story 2
 
@@ -208,7 +212,7 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
   - the preview, `panel_description`, the fields, and the submit `FSButton` with `isLoading`/`disabled` while `submitting`;
   - the confirmation `--confirmation`, and a 5 s auto-close in back-in-stock-only mode;
   - a white fixed background (FR-017), 400 px wide, and `calc(100vw - 2 * #{$fs-spacing-3})` at 540 px and below;
-  - ⚠️ **Gated by DV-001**: the header renders only the `h2` title and the close `Button` (no bell). This part may be developed, but it MUST NOT merge until the DV-001 amendment link is in `specs/017-back-in-stock-pill/spec.md` Divergences (depends on T027, T033, T034 and T035).
+  - the header renders only the `h2` title and the close `Button`, with no bell (DV-001, accepted without an amendment, so it does not gate merge) (depends on T027, T033, T034 and T035).
 - [ ] T038 [US2] In `src/hooks/useConversationStarters.js`:
   - replace `showBackInStockNotify` for the live offer with `presentOffer({ skuId, seller, productName, preview: buildBackInStockPreview(...), source: 'pdp' })`, and use `withdrawOffer('unverifiable')` on an evaluation error;
   - call `resetForNavigation()` in `applyNavigationChange` for a different product;
@@ -295,11 +299,11 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 **Independent Test**: on a project that had back in stock on before the release, an unavailable PDP shows the pill after it, and nothing changed in Settings.
 
 - [ ] T049 [US5] Update `README.md`: the pill offer replaces the bubble on unavailable PDPs in both modes, color and position come from `mainColor`/`launcherColor` and `position`, `simulateUnavailableProduct` shows the pill, and `simulateBackInStockPage` still opens the legacy form for debugging.
-- [ ] T050 [US5] Tag `X.Y.Z-staging`, run all of quickstart §3.2 at desktop and 375 px on one VTEX IO and one FastStore store in both modes, including the `/_v/private/storefront-events` `202` check. Record the measured `elapsedMs`, the variation timings and the list of pages checked as SC-002 evidence in `specs/017-back-in-stock-pill/qa/sc-002-evidence.md`.
+- [ ] T050 [US5] Tag `X.Y.Z-staging`, run all of quickstart §3.2 at desktop and 375 px on one VTEX IO and one FastStore store in both modes, on the latest stable Chrome (desktop and Android), Safari (macOS and iOS), Firefox and Edge (NFR-005), including the `/_v/private/storefront-events` `202` check. Record the measured `elapsedMs`, the variation timings and the list of pages checked as SC-002 evidence in `specs/017-back-in-stock-pill/qa/sc-002-evidence.md`.
 - [ ] T051 [US5] Before tagging the release, confirm in `specs/017-back-in-stock-pill/spec.md` that:
   - at least 30 days have passed since the baseline release (T020) reached every store;
   - the product 011 implementation is live;
-  - the DV-001 amendment link is filled in.
+  - the Settings repository has confirmed that its accordion preview does not use the live offer path.
 
   Then release Delivery B with `npm version minor` (2.25.0 at planning time) from `package.json`.
 
@@ -326,7 +330,7 @@ description: "Dependency-ordered task list for the back-in-stock pulsing pill, f
 - **US2 (Phase 4)**: depends on Phase 2. It can be developed in parallel with US1. T038 and T039 build on the US1 edits to `useConversationStarters.js` and `Widget.jsx`, so merge US1 first.
 - **US3 (Phase 5)**: depends on US2 (T039 and the panel).
 - **US4 (Phase 6)**: depends on US2 (T038) and on US1 T014 (visit identity).
-- **US5 (Phase 7)**: depends on US2 to US4, on T020 plus 30 days, on the product 011 implementation, and on the DV-001 amendment link.
+- **US5 (Phase 7)**: depends on US2 to US4, on T020 plus 30 days, and on the product 011 implementation.
 - **Polish (Phase 8)**: T052 to T054 run before each release. T055 runs when the amendment or tags land.
 
 ### User Story Dependencies
@@ -395,6 +399,10 @@ Task: "Implement src/utils/backInStockPreview.ts"
 
 ## Notes
 
+- **T001 baseline (2026-12-01)**: lint and typecheck clean, 76 suites and 1670 tests passing, coverage 91.44% statements, 85.91% branches, 89.82% functions, 92.34% lines. There were no pre-existing failures.
+- **Formatting**: the repository has no Prettier config, so a bare `npx prettier --write` falls back to Prettier's defaults (double quotes) and rewrites whole files. Format with `npx eslint --fix <files>` instead: `@weni/eslint-config` carries the Prettier options through `eslint-plugin-prettier`.
+- **Jest in the agent sandbox**: run with `--runInBand`. Jest workers fail with `kill EACCES` there.
+- **T009 deviation**: the `storefrontEvent:error` subscription lives in `BackInStockMeasurementProvider`, so it registers once per widget. It does not live in `useBackInStockMeasurement`, which has several callers and would log every error once per caller.
 - **Setup script**: `.specify/scripts/bash/setup-tasks.sh` failed with `resolve_template: command not found` (the scripts and `common.sh` are on different versions). This file was generated from `.specify/templates/tasks-template.md` directly.
 - Commit after each task or logical group, with conventional commits (Principle VI). Examples: `feat: track back-in-stock offer visits`, `feat: add back-in-stock pill offer`.
-- DV-001 gates only the panel header part of T037 and the Delivery B release (T051).
+- DV-001 (panel header without the bell) is accepted without an amendment by developer decision on 2026-12-01, and gates nothing.

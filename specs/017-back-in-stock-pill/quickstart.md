@@ -78,6 +78,7 @@ Load the staging bundle on each store. Run every step on desktop and at a 375 px
 | Open the SA chat first, then navigate to an unavailable PDP | The chat stays open with no pill. Closing the chat makes the pill enter, which counts one appearance. |
 | Same PDP in two tabs (SA mode) | Each tab shows the pill and the panel, with no "already in use" screen before "similar products". |
 | Throttle to Offline and submit | The confirmation still appears within 3 s. |
+| Set `position: 'bottom-left'` in the store's init | The pill and the panel sit in the bottom-left corner, with the same behavior. |
 | DevTools Network during the steps above | At most 2 `storefront-events` requests per visit. No extra product request on a VTEX IO variation switch, and at most 1 per FastStore variant navigation. |
 
 Record the measured times and the list of pages checked. That record is the SC-002 evidence.

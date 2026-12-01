@@ -56,4 +56,5 @@
 - Neither pin is a tag (the product spec has none, and `arch-v1` awaits approval). On 2026-12-01 the developer decided that the tags will not be created now and must not block the speckit flow. The commit pins are authoritative; swap in a tag when one exists. This is not a blocker.
 - Peak load is bounded per visit to an unavailable PDP in the seasonal sales window, because the PM defined no absolute peak (product spec, and the architecture's "Pico desconhecido" risk).
 - Q1 (the SC-001 measurement sink) was resolved by the architecture document: `trackStorefrontEvent` in the service, then `agentic-cx`, then `retail-setup`, then the datalake. It was removed from the spec.
-- Incomplete items require spec updates before `/speckit-plan` or `/speckit-implement`. The DV-001 amendment link only affects the panel header, and the rest of the plan can proceed.
+- Incomplete items require spec updates before `/speckit-plan` or `/speckit-implement`.
+- Validation iteration 4 (2026-12-01): the developer released merge and release without the DV-001 amendment. The Divergences item stays unchecked, because there is still no amendment link. It is the only open item at the `/speckit-implement` checklist gate.

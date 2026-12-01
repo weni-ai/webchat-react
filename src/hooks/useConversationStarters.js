@@ -18,6 +18,8 @@ import {
   recordConversationStarterEvent,
   setConversationStartersLogConfig,
 } from '@/utils/conversationStartersLog';
+import { useBackInStockMeasurement } from '@/hooks/useBackInStockMeasurement';
+import { buildVisitIdentity } from '@/utils/backInStockMeasurement';
 
 const MOBILE_BREAKPOINT = '(max-width: 768px)';
 const MOBILE_AUTO_HIDE_MS = 5000;
@@ -46,6 +48,9 @@ export function useConversationStartersCore() {
     clearPageHistory,
     isBackInStockOnlyMode,
   } = useChatContext();
+  const measurement = useBackInStockMeasurement();
+  const measurementRef = useRef(measurement);
+  measurementRef.current = measurement;
 
   const [questions, setQuestions] = useState([]);
   const [source, setSource] = useState(null);
@@ -188,6 +193,14 @@ export function useConversationStartersCore() {
     [setCurrentPage, t],
   );
 
+  const markBubblePanelOpened = useCallback(() => {
+    measurementRef.current.markPanelOpened({
+      offerFormat: 'bubble',
+      source: sourceRef.current === 'manual' ? 'manual' : 'pdp',
+      skuId: notifySkuIdRef.current,
+    });
+  }, []);
+
   const getWhatsappOffersFormTitle = useCallback(
     (percent) => {
       if (percent != null) {
@@ -279,18 +292,21 @@ export function useConversationStartersCore() {
         reason: 'not_pdp',
         pathname: window.location.pathname,
       });
+      measurementRef.current.endVisit('not_pdp');
       return;
     }
 
     const slug = extractSlugFromUrl();
     if (!slug) {
       recordConversationStarterEvent('skip', 'info', { reason: 'no_slug' });
+      measurementRef.current.endVisit('not_pdp');
       return;
     }
 
     const account = getVtexAccount();
     if (!account) {
       recordConversationStarterEvent('skip', 'info', { reason: 'no_account' });
+      measurementRef.current.endVisit('not_pdp');
       return;
     }
 
@@ -326,6 +342,7 @@ export function useConversationStartersCore() {
         slug,
         account,
       });
+      measurementRef.current.endVisit('navigation');
       setIsLoading(false);
       return;
     }
@@ -350,6 +367,15 @@ export function useConversationStartersCore() {
       getSelectedSkuId() ||
       getSkuIdFromRawProduct(result.rawProduct, result.source);
     const normalized = normalizeForContext(result.rawProduct, result.source);
+    if (isUnavailableNotifyEnabledRef.current) {
+      measurementRef.current.startVisit(
+        buildVisitIdentity(
+          account,
+          normalized?.productId,
+          window.location.pathname,
+        ),
+      );
+    }
     const contextString = buildProductContextString(normalized, selectedSkuId);
     if (contextString && service) {
       recordConversationStarterEvent('context_set', 'info', {
@@ -465,11 +491,18 @@ export function useConversationStartersCore() {
 
     if (isChatOpen) {
       openBackInStockPage(productNameRef.current);
+      markBubblePanelOpened();
     } else {
       pendingBackInStockRef.current = true;
       setIsChatOpen(true);
     }
-  }, [clearMobileTimer, isChatOpen, openBackInStockPage, setIsChatOpen]);
+  }, [
+    clearMobileTimer,
+    isChatOpen,
+    openBackInStockPage,
+    markBubblePanelOpened,
+    setIsChatOpen,
+  ]);
 
   const handleWhatsappOffersClick = useCallback(() => {
     setIsOptInBalloonVisible(false);
@@ -578,6 +611,7 @@ export function useConversationStartersCore() {
     if (shouldOpenBackInStock) {
       pendingBackInStockRef.current = false;
       openBackInStockPage(productNameRef.current);
+      markBubblePanelOpened();
       return;
     }
 
@@ -614,6 +648,7 @@ export function useConversationStartersCore() {
     sendMessage,
     service,
     openBackInStockPage,
+    markBubblePanelOpened,
     openWhatsappOffersPage,
     currentPage,
     setIsChatOpen,

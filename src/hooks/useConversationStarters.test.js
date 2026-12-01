@@ -48,6 +48,17 @@ jest.mock('@/utils/sendVtexUtm', () => ({
   },
 }));
 
+const mockMeasurement = {
+  startVisit: jest.fn(),
+  endVisit: jest.fn(),
+  markOfferShown: jest.fn(),
+  markPanelOpened: jest.fn(),
+};
+
+jest.mock('@/hooks/useBackInStockMeasurement', () => ({
+  useBackInStockMeasurement: () => mockMeasurement,
+}));
+
 const mockMonitor = { start: jest.fn(), stop: jest.fn() };
 
 const mockService = {
@@ -1941,6 +1952,249 @@ describe('useConversationStartersCore', () => {
         (e) => e.phase === 'ws_error',
       );
       expect(errorEntry.detail.code).toBe('STARTERS_IN_FLIGHT');
+    });
+  });
+
+  describe('back-in-stock measurement', () => {
+    const fakeProductData = {
+      account: 'mystore',
+      linkText: 'cool-shoe',
+      productName: 'Cool Shoe',
+    };
+    const unavailableNormalized = {
+      productId: 'PRODUCT-1',
+      productName: 'Cool Shoe',
+      items: [
+        {
+          itemId: 'SKU-001',
+          sellers: [{ commertialOffer: { AvailableQuantity: 0 } }],
+        },
+      ],
+    };
+    let pathname;
+
+    function mockPathname(initialPathname) {
+      pathname = initialPathname;
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: {
+          ...window.location,
+          get pathname() {
+            return pathname;
+          },
+        },
+      });
+    }
+
+    async function navigateTo(nextPathname) {
+      pathname = nextPathname;
+      const onNavigate = createNavigationMonitor.mock.calls.at(-1)[0];
+      await act(async () => {
+        onNavigate();
+        jest.advanceTimersByTime(500);
+      });
+    }
+
+    beforeEach(() => {
+      mockPathname('/cool-shoe-blue/p');
+      isVtexPdpPage.mockReturnValue(true);
+      extractSlugFromUrl.mockReturnValue('cool-shoe-blue');
+      extractProductPathFromUrl.mockReturnValue('/cool-shoe-blue/p');
+      getVtexAccount.mockReturnValue('mystore');
+      resolveProductData.mockResolvedValue({
+        productData: fakeProductData,
+        rawProduct: { productName: 'Cool Shoe', items: [] },
+        source: 'next-data',
+      });
+      normalizeForContext.mockReturnValue(unavailableNormalized);
+      buildProductContextString.mockReturnValue('Product: Cool Shoe');
+      getSelectedSkuId.mockReturnValue('SKU-001');
+      mockService.evaluateBackInStockOffer.mockImplementation((input) => ({
+        isUnavailable: true,
+        skuId: input?.selectedSkuId || '',
+        seller: '1',
+      }));
+      ctx = buildUnavailableNotifyContext();
+      useChatContext.mockReturnValue(ctx);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('starts a visit keyed by account and product id', async () => {
+      await act(async () => {
+        renderHook(() => useConversationStartersCore());
+      });
+
+      expect(mockMeasurement.startVisit).toHaveBeenCalledWith(
+        'mystore:PRODUCT-1',
+      );
+    });
+
+    it('keys the visit by pathname when the product id is missing', async () => {
+      normalizeForContext.mockReturnValue({
+        ...unavailableNormalized,
+        productId: '',
+      });
+
+      await act(async () => {
+        renderHook(() => useConversationStartersCore());
+      });
+
+      expect(mockMeasurement.startVisit).toHaveBeenCalledWith(
+        'mystore:/cool-shoe-blue/p',
+      );
+    });
+
+    it('does not start a visit when back-in-stock is off', async () => {
+      ctx = buildContext();
+      useChatContext.mockReturnValue(ctx);
+
+      await act(async () => {
+        renderHook(() => useConversationStartersCore());
+      });
+
+      expect(mockMeasurement.startVisit).not.toHaveBeenCalled();
+    });
+
+    it('keeps the visit on a FastStore variant slug of the same product', async () => {
+      jest.useFakeTimers();
+      await act(async () => {
+        renderHook(() => useConversationStartersCore());
+      });
+
+      extractSlugFromUrl.mockReturnValue('cool-shoe-red');
+      await navigateTo('/cool-shoe-red/p');
+
+      expect(mockMeasurement.startVisit.mock.calls).toEqual([
+        ['mystore:PRODUCT-1'],
+        ['mystore:PRODUCT-1'],
+      ]);
+      expect(mockMeasurement.endVisit).not.toHaveBeenCalled();
+    });
+
+    it('starts another visit for a different product', async () => {
+      jest.useFakeTimers();
+      await act(async () => {
+        renderHook(() => useConversationStartersCore());
+      });
+
+      normalizeForContext.mockReturnValue({
+        ...unavailableNormalized,
+        productId: 'PRODUCT-2',
+      });
+      extractSlugFromUrl.mockReturnValue('other-shoe');
+      await navigateTo('/other-shoe/p');
+
+      expect(mockMeasurement.startVisit).toHaveBeenLastCalledWith(
+        'mystore:PRODUCT-2',
+      );
+    });
+
+    it('ends the visit when the shopper leaves the PDP', async () => {
+      jest.useFakeTimers();
+      await act(async () => {
+        renderHook(() => useConversationStartersCore());
+      });
+
+      isVtexPdpPage.mockReturnValue(false);
+      await navigateTo('/');
+
+      expect(mockMeasurement.endVisit).toHaveBeenCalledWith('not_pdp');
+    });
+
+    it('ends the visit when the product cannot be resolved', async () => {
+      jest.useFakeTimers();
+      await act(async () => {
+        renderHook(() => useConversationStartersCore());
+      });
+
+      resolveProductData.mockResolvedValue(null);
+      extractSlugFromUrl.mockReturnValue('broken-shoe');
+      await navigateTo('/broken-shoe/p');
+
+      expect(mockMeasurement.endVisit).toHaveBeenCalledWith('navigation');
+    });
+
+    it('marks the bubble opening when the chat opens with the live offer', async () => {
+      let view;
+      await act(async () => {
+        view = renderHook(() => useConversationStartersCore());
+      });
+
+      ctx = { ...ctx, isChatOpen: true };
+      useChatContext.mockReturnValue(ctx);
+      act(() => {
+        view.rerender();
+      });
+
+      expect(mockMeasurement.markPanelOpened).toHaveBeenCalledWith({
+        offerFormat: 'bubble',
+        source: 'pdp',
+        skuId: 'SKU-001',
+      });
+    });
+
+    it('marks the bubble opening when the chip is clicked with the chat open', async () => {
+      ctx = buildUnavailableNotifyContext({ isChatOpen: true });
+      useChatContext.mockReturnValue(ctx);
+      let view;
+      await act(async () => {
+        view = renderHook(() => useConversationStartersCore());
+      });
+
+      act(() => {
+        view.result.current.handleCompactStarterClick(
+          'Notify me when back in stock',
+        );
+      });
+
+      expect(mockMeasurement.markPanelOpened).toHaveBeenCalledWith({
+        offerFormat: 'bubble',
+        source: 'pdp',
+        skuId: 'SKU-001',
+      });
+    });
+
+    it('flags the opening of a simulated offer as manual', async () => {
+      isVtexPdpPage.mockReturnValue(false);
+      ctx = buildUnavailableNotifyContext({ isChatOpen: true });
+      useChatContext.mockReturnValue(ctx);
+      let view;
+      await act(async () => {
+        view = renderHook(() => useConversationStartersCore());
+      });
+
+      act(() => {
+        getEventHandler('starters:simulate-unavailable')({
+          productName: 'Sample',
+        });
+      });
+      act(() => {
+        view.result.current.handleCompactStarterClick(
+          'Notify me when back in stock',
+        );
+      });
+
+      expect(mockMeasurement.markPanelOpened).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'manual' }),
+      );
+    });
+
+    it('does not mark an opening from simulateBackInStockPage', async () => {
+      isVtexPdpPage.mockReturnValue(false);
+      await act(async () => {
+        renderHook(() => useConversationStartersCore());
+      });
+
+      act(() => {
+        getEventHandler('starters:simulate-back-in-stock-page')({
+          productName: 'Sample',
+        });
+      });
+
+      expect(mockMeasurement.markPanelOpened).not.toHaveBeenCalled();
     });
   });
 

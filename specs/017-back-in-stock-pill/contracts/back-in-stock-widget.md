@@ -132,4 +132,6 @@ Reused keys: `name_label`, `ddi_label`, `whatsapp_label`, `name_required`, `inva
 | `back_in_stock_panel_closed` | `{ skuId, panelStatus, by }` | B |
 | `back_in_stock_submit_capped` | `{ skuId }` | B |
 
+All entries also carry `sessionId` when `service.getSessionId?.()` returns one. It never goes into tracked events (FR-035).
+
 No entry contains the name, phone, DDI or draft (Principle III).

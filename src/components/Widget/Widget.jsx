@@ -5,10 +5,12 @@ import Launcher from '@/components/Launcher/Launcher';
 import { ConversationStartersCompact } from '@/components/ConversationStarters/ConversationStarters';
 import { OptInBalloon } from '@/components/OptInBalloon/OptInBalloon';
 import { ChatProvider, useChatContext } from '@/contexts/ChatContext.jsx';
+import { BackInStockMeasurementProvider } from '@/contexts/BackInStockMeasurementContext';
 import {
   ConversationStartersProvider,
   useConversationStarters,
 } from '@/contexts/ConversationStartersContext';
+import { useBackInStockMeasurement } from '@/hooks/useBackInStockMeasurement';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import './Widget.scss';
 import { useEffect } from 'react';
@@ -61,7 +63,9 @@ function WidgetContent() {
     handleWhatsappOffersClick,
     dismissWhatsappOffersBalloon,
     isBackInStockNotify,
+    source: startersSource,
   } = useConversationStarters();
+  const { markOfferShown } = useBackInStockMeasurement();
 
   const isChatFullscreenAndOpen = isChatFullscreen && isChatOpen;
   const isChatOpenOnNotifyPage =
@@ -80,6 +84,9 @@ function WidgetContent() {
   const shouldShowCompactStarters = isCompactStartersVisible || isHiding;
   const hideNotification =
     (hasShownCompactStarters || isLoading) && isWelcomeTooltip;
+  const isWidgetVisible = !isHiddenByRenderSample && shouldRenderWidgetContent;
+  const isBackInStockChipOnScreen =
+    isWidgetVisible && isBackInStockNotify && isCompactStartersVisible;
 
   useEffect(() => {
     if (isChatOpen) {
@@ -87,7 +94,15 @@ function WidgetContent() {
     }
   }, [isChatOpen]);
 
-  if (isHiddenByRenderSample || !shouldRenderWidgetContent) {
+  useEffect(() => {
+    if (!isBackInStockChipOnScreen) return;
+    markOfferShown({
+      offerFormat: 'bubble',
+      source: startersSource === 'manual' ? 'manual' : 'pdp',
+    });
+  }, [isBackInStockChipOnScreen]);
+
+  if (!isWidgetVisible) {
     return null;
   }
 
@@ -163,9 +178,11 @@ export function Widget({ config, theme = null }) {
   return (
     <ThemeProvider theme={theme}>
       <ChatProvider config={config}>
-        <ConversationStartersProvider>
-          <WidgetContent />
-        </ConversationStartersProvider>
+        <BackInStockMeasurementProvider>
+          <ConversationStartersProvider>
+            <WidgetContent />
+          </ConversationStartersProvider>
+        </BackInStockMeasurementProvider>
       </ChatProvider>
     </ThemeProvider>
   );

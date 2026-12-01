@@ -117,7 +117,7 @@ src/
 │   ├── useBackInStockMeasurement.test.ts      # NEW (A)
 │   ├── useBackInStockContactForm.ts           # NEW (B): fields, validation, submit with the 3 s cap
 │   ├── useBackInStockContactForm.test.ts      # NEW (B)
-│   ├── useConversationStarters.js             # MODIFIED (A: visit boundary and marks; B: offer hand-off and SKU re-evaluation)
+│   ├── useConversationStarters.js             # MODIFIED (A: visit boundary and the panel-opened mark for the live offer; B: offer hand-off and SKU re-evaluation)
 │   └── useConversationStarters.test.js        # MODIFIED (A, B)
 ├── components/
 │   ├── BackInStock/                           # NEW (B)
@@ -129,7 +129,7 @@ src/
 │       ├── Widget.jsx                         # MODIFIED (A: providers and bubble appearance; B: corner switch)
 │       └── Widget.test.jsx                    # MODIFIED (A, B)
 ├── views/
-│   ├── BackInStockNotify.jsx                  # MODIFIED (A): visitMode and offerFormat 'bubble' on subscribe, panel-opened mark
+│   ├── BackInStockNotify.jsx                  # MODIFIED (A): visitMode and offerFormat 'bubble' on subscribe
 │   └── BackInStockNotify.test.jsx             # MODIFIED (A)
 ├── i18n/locales/en.json                       # MODIFIED (B): new back_in_stock keys (source locale only)
 └── standalone.jsx                             # MODIFIED (B): simulateUnavailableProduct shows the pill, with no measurement
@@ -174,7 +174,7 @@ package.json                                   # MODIFIED (A follow-up): peer @w
 1. `backInStockPreview.ts` and the `notifications` icon. These are leaf dependencies with no state.
 2. `BackInStockOfferContext.tsx`, the reducer and provider. The components and the hook read it.
 3. `useBackInStockContactForm.ts`, which depends on the context draft and status.
-4. `BackInStockProductPreview`, `BackInStockContactFields`, `BackInStockPill` and `BackInStockPanel`, with SCSS. The panel header (title and X, no bell) is gated by DV-001; see the Divergence Gate.
+4. `BackInStockProductPreview`, `BackInStockContactFields`, `BackInStockPill` and `BackInStockPanel`, with SCSS. The panel header has only the title and X, with no bell (DV-001, accepted without an amendment; see the Divergence Gate).
 5. `useConversationStarters.js`: hand the offer to the context, add SKU-change re-evaluation on the cached product, and remove the chip, auto-hide and chat-landing branches for the live offer.
 6. The corner switch and provider order in `Widget.jsx` (`ChatProvider > BackInStockMeasurementProvider > BackInStockOfferProvider > ConversationStartersProvider`).
 7. `standalone.jsx` simulate behavior, the `en.json` keys and README.
@@ -230,7 +230,5 @@ package.json                                   # MODIFIED (A follow-up): peer @w
 
 ## Divergence Gate
 
-- **Divergences found while planning**: none new. The spec carries **DV-001** (panel header without the bell, against FR-011, by developer decision on 2026-12-01). Its amendment in `weni-ai/vtex-cx-experience-specs` is still to be opened, and the link is pending.
-- **Tasks blocked by an open amendment**: only the panel header part of Delivery B step 4 (rendering title and X, with no bell). It cannot merge until the DV-001 amendment link is in the spec.
-  - Everything else proceeds: all of Delivery A, and the rest of Delivery B (preview, fields, pill, context, hook, corner switch).
-  - Delivery B ships at least 30 days after the baseline release, so the amendment has that time to land without delaying anything.
+- **Divergences found while planning**: none new. The spec carries **DV-001** (panel header without the bell, against FR-011). It is accepted by developer decision on 2026-12-01, with no amendment for now.
+- **Tasks blocked by an open amendment**: none. The developer released the merge and the release of the panel header without the amendment. Should an amendment be approved later, T055 re-pins the spec.

@@ -120,6 +120,17 @@ The standalone initializer accepts:
 | `handleNewUserMessage` | function | — | Custom handler for new user messages. |
 | `customMessageDelay` | function | — | Compute delay before rendering bot messages. |
 
+### Back-in-stock offer measurement
+
+With `unavailableProductNotify: true`, the widget measures its back-in-stock offer through `@weni/webchat-service` `trackStorefrontEvent`. It needs no configuration.
+
+- `back_in_stock_offer_shown` is sent once per visit to an unavailable product page, the first time the offer is on screen. Switching variations, the offer leaving and coming back, and reopening the chat do not send it again. Leaving the product and coming back starts a new visit.
+- `back_in_stock_panel_opened` is sent once per appearance, the first time the shopper opens the back-in-stock form.
+- Both events carry only `visitMode` (`with_shopping_assistant` or `without_shopping_assistant`) and `offerFormat` (`bubble` today). They never carry the shopper's name or phone, the SKU, the URL or a session identifier.
+- The back-in-stock subscription also carries `visitMode` and `offerFormat`, so created subscriptions can be counted server-side.
+- Simulated offers (`simulateUnavailableProduct`, `simulateBackInStockPage`) and `embedded` mode send nothing.
+- Until the pinned `@weni/webchat-service` exposes `trackStorefrontEvent`, the measurement does nothing. Each decision is still visible in `WebChat.getConversationStartersLog()` (`back_in_stock_offer_shown` and `back_in_stock_panel_opened` entries, with `counted: true` when the event was sent).
+
 ### Experimental flags
 
 Experimental features can be enabled either via the `init` params or via LocalStorage. The following feature is currently available:

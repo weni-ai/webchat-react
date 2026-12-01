@@ -39,6 +39,12 @@ declare module 'react' {
   ): T;
   export function useRef<T>(initialValue: T): MutableRefObject<T>;
 
+  export interface Context<T> {
+    Provider: (props: { value: T; children?: ReactNode }) => ReactElement;
+  }
+  export function createContext<T>(defaultValue: T): Context<T>;
+  export function useContext<T>(context: Context<T>): T;
+
   export function Fragment(props: { children?: ReactNode }): ReactElement;
 
   export namespace JSX {
@@ -102,6 +108,40 @@ declare module '@/components/common/Icon' {
   }
   export function Icon(props: IconProps): ReactElement;
   export default Icon;
+}
+
+declare module '@/contexts/ChatContext' {
+  import type {
+    StorefrontEventErrorPayload,
+    TrackStorefrontEventInput,
+  } from '@/types/storefrontEvents';
+
+  export interface BackInStockServiceRef {
+    trackStorefrontEvent?: (input: TrackStorefrontEventInput) => void;
+    getSessionId?: () => unknown;
+    on?: (
+      event: 'storefrontEvent:error',
+      callback: (payload: StorefrontEventErrorPayload) => void,
+    ) => void;
+    off?: (
+      event: 'storefrontEvent:error',
+      callback: (payload: StorefrontEventErrorPayload) => void,
+    ) => void;
+  }
+
+  export function useChatContext(): {
+    service?: BackInStockServiceRef;
+    config?: { embedded?: boolean };
+    isBackInStockOnlyMode?: boolean;
+  };
+}
+
+declare module '@/utils/conversationStartersLog' {
+  export function recordConversationStarterEvent(
+    phase: string,
+    level?: 'info' | 'warn' | 'error',
+    detail?: Record<string, unknown>,
+  ): void;
 }
 
 declare module '@/hooks/useStreamingBuffer' {

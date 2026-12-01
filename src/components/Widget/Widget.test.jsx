@@ -19,12 +19,24 @@ const mockStarters = {
   handleWhatsappOffersClick: jest.fn(),
   dismissWhatsappOffersBalloon: jest.fn(),
   isBackInStockNotify: false,
+  source: null,
 };
 
-jest.mock('@/contexts/ConversationStartersContext', () => ({
-  ConversationStartersProvider: ({ children }) => children,
-  useConversationStarters: () => mockStarters,
-}));
+const mockVisit = { identity: null };
+
+jest.mock('@/contexts/ConversationStartersContext', () => {
+  const { useBackInStockMeasurement } = jest.requireActual(
+    '@/hooks/useBackInStockMeasurement',
+  );
+  return {
+    ConversationStartersProvider: ({ children }) => {
+      const measurement = useBackInStockMeasurement();
+      if (mockVisit.identity) measurement.startVisit(mockVisit.identity);
+      return children;
+    },
+    useConversationStarters: () => mockStarters,
+  };
+});
 
 const baseConfig = {
   socketUrl: 'wss://example.test',
@@ -38,6 +50,9 @@ describe('Widget', () => {
     mockStarters.isOptInBalloonVisible = false;
     mockStarters.questions = [];
     mockStarters.isCompactVisible = false;
+    mockStarters.isHiding = false;
+    mockStarters.source = null;
+    mockVisit.identity = null;
     WeniWebchatService.connectCalls = 0;
     WeniWebchatService.sendCalls = 0;
     WeniWebchatService.simulatedCalls = 0;
@@ -201,5 +216,100 @@ describe('Widget', () => {
     expect(
       document.querySelector('.weni-opt-in-balloon'),
     ).not.toBeInTheDocument();
+  });
+
+  describe('back-in-stock bubble measurement', () => {
+    function showBubble({ source = 'pdp' } = {}) {
+      mockVisit.identity = 'mystore:PRODUCT-1';
+      mockStarters.isBackInStockNotify = true;
+      mockStarters.questions = ['Notify me when back in stock'];
+      mockStarters.isCompactVisible = true;
+      mockStarters.source = source;
+    }
+
+    function trackedEvents() {
+      return latestService().trackStorefrontEvent.mock.calls.map(
+        ([input]) => input,
+      );
+    }
+
+    it('counts one appearance when the chip is on screen with the chat closed', () => {
+      showBubble();
+
+      render(<Widget config={baseConfig} />);
+
+      expect(trackedEvents()).toEqual([
+        {
+          name: 'back_in_stock_offer_shown',
+          attributes: {
+            visitMode: 'with_shopping_assistant',
+            offerFormat: 'bubble',
+          },
+        },
+      ]);
+    });
+
+    it('sends the visit without the assistant in back-in-stock-only mode', () => {
+      showBubble();
+
+      render(
+        <Widget
+          config={{
+            host: 'https://example.test',
+            shoppingAssistantDisabled: true,
+          }}
+        />,
+      );
+
+      expect(trackedEvents()).toEqual([
+        {
+          name: 'back_in_stock_offer_shown',
+          attributes: {
+            visitMode: 'without_shopping_assistant',
+            offerFormat: 'bubble',
+          },
+        },
+      ]);
+    });
+
+    it('counts nothing while the chat is open', () => {
+      const originalScrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = jest.fn();
+      showBubble();
+
+      render(<Widget config={{ ...baseConfig, startFullScreen: true }} />);
+
+      expect(trackedEvents()).toEqual([]);
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    });
+
+    it('counts the appearance once when the chip hides and shows again', () => {
+      showBubble();
+      const { rerender } = render(<Widget config={baseConfig} />);
+
+      mockStarters.isCompactVisible = false;
+      rerender(<Widget config={baseConfig} />);
+      mockStarters.isCompactVisible = true;
+      rerender(<Widget config={baseConfig} />);
+
+      expect(trackedEvents()).toHaveLength(1);
+    });
+
+    it('counts nothing for a simulated offer', () => {
+      showBubble({ source: 'manual' });
+
+      render(<Widget config={baseConfig} />);
+
+      expect(trackedEvents()).toEqual([]);
+    });
+
+    it('counts nothing without a visit', () => {
+      showBubble();
+      mockVisit.identity = null;
+
+      render(<Widget config={baseConfig} />);
+
+      expect(trackedEvents()).toEqual([]);
+    });
   });
 });
